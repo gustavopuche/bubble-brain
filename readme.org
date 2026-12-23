@@ -1,0 +1,8 @@
+* Goals
+- Create a visual mind mapping editor and viewer
+* Ideas [0/5]
+- [ ] Store the data as json array of objects
+- [ ] First paint bubbles that store a text caption
+- [ ] Next Save objects in a file
+- [ ] Next Open a file an read all the objects
+- [ ] Next Paint line between parent and his sons
