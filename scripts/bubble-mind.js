@@ -8,19 +8,67 @@ const radius = 40;
 const mouse = { x: 0, y: 0, isOverCanvas: false };
 
 const bubbles = [
-  { x: 130, y: 200, text: "Kingdom", color: '#e74c3c' },
-  { x: 270, y: 200, text: "Jehovah", color: '#2ecc71' },
+  { x: 130, y: 200, text: "Kingdom", fillColor: '#e74c3c' , selected: false, parent: null , childs: null },
+  { x: 270, y: 200, text: "Jehovah", fillColor: '#2ecc71' selected: false, parent: null , childs: null },
 ];
+
+/** @type {typeof bubbles} */
+const selectedBubbles = [];
+
+/**
+ * Helper to select a single bubble (or pass null to deselect all)
+ * @param {typeof bubbles[0] | null} targetBubble
+ */
+function setSelectedBubble(targetBubble) {
+  // Reset all bubbles and clear the selectd array
+  bubbles.forEach((b) => {
+    b.selected = false;
+  });
+  selectedBubbles.length = 0;
+
+  // If a bubble was clicked, mark it selected and push to selectd
+  if (targetBubble) {
+    targetBubble.selected = true;
+    selectedBubbles.push(targetBubble);
+  }
+}
+
+/**
+ * Finds the topmost bubble containing point (px, py), or null if none
+ * @param {number} px
+ * @param {number} py
+ */
+function getBubbleAt(px, py) {
+  // Iterate backwards so the top-most rendered circle gets clicked first
+  for (let i = bubbles.length - 1; i >= 0; i--) {
+    const b = bubbles[i];
+    const r = b.radius ?? radius;
+    const dx = px - b.x;
+    const dy = py - b.y;
+    if (dx * dx + dy * dy <= r * r) {
+      return b;
+    }
+  }
+  return null;
+}
 
 /**
  * @param {CanvasRenderingContext2D} ctx
  * @param {{ x: number, y: number, radius?: number, text: string, fill?: string }} options
  */
-function drawBubbles(ctx, { x, y, radius = 40, text, fill = '#e74c3c' }) {
+function drawBubbles(ctx, { x, y, radius = 40, text, fillColor = '#e74c3c' , selected = false}) {
   ctx.beginPath();
   ctx.arc(x, y, radius, 0, Math.PI * 2);
-  ctx.fillStyle = fill;
+  ctx.fillStyle = fillColor;
   ctx.fill();
+
+  // Draw a 3px stroke when selected
+  if (selected) {
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#2c3e50'; // Change to '#f1c40f' or '#ffffff' if your canvas background is dark
+    ctx.stroke();
+  }
+  
   ctx.fillStyle = '#2c3e50';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -42,7 +90,7 @@ function promptBubbleLabel(x, y) {
   if (!canvas) return;
 
   // 1. Add the new blue circle with empty text first so it appears immediately
-  const newBubble = { x, y, radius: 40, text: '', fill: '#3498db' };
+  const newBubble = { x, y, radius: 40, text: '', fillColor: '#3498db' };
   bubbles.push(newBubble);
   renderAll();
 
@@ -76,8 +124,9 @@ function promptBubbleLabel(x, y) {
     if (finished) return;
     finished = true;
 
-    if (save && input.value.trim()) {
-      newBubble.text = input.value.trim();
+    const trimmed = input.value.trim();
+    if (save && trimmed) {
+      newBubble.text = trimmed;
     } else if (!save) {
       // Cancel with Escape removes the unfinished bubble
       bubbles.pop();
