@@ -8,8 +8,8 @@ const radius = 40;
 const mouse = { x: 0, y: 0, isOverCanvas: false };
 
 const bubbles = [
-  { x: 130, y: 200, text: "Kingdom", fillColor: '#e74c3c' , selected: false, parent: null , childs: null },
-  { x: 270, y: 200, text: "Jehovah", fillColor: '#2ecc71' selected: false, parent: null , childs: null },
+  { x: 130, y: 200, text: "Kingdom", fillColor: '#e74c3c', selected: false, parent: null , childs: [] },
+  { x: 270, y: 200, text: "Jehovah", fillColor: '#2ecc71', selected: false, parent: null , childs: [] },
 ];
 
 /** @type {typeof bubbles} */
@@ -20,7 +20,7 @@ const selectedBubbles = [];
  * @param {typeof bubbles[0] | null} targetBubble
  */
 function setSelectedBubble(targetBubble) {
-  // Reset all bubbles and clear the selectd array
+  // Reset all bubbles and clear the selected array
   bubbles.forEach((b) => {
     b.selected = false;
   });
@@ -53,6 +53,21 @@ function getBubbleAt(px, py) {
 }
 
 /**
+ * Draws an edge from parent center to child center
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {typeof bubbles[0]} parent
+ * @param {typeof bubbles[0]} child
+ */
+function drawEdge(ctx, parent, child) {
+  ctx.beginPath();
+  ctx.moveTo(parent.x, parent.y);
+  ctx.lineTo(child.x, child.y);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#7f8c8d';
+  ctx.stroke();
+}
+
+/**
  * @param {CanvasRenderingContext2D} ctx
  * @param {{ x: number, y: number, radius?: number, text: string, fill?: string }} options
  */
@@ -75,9 +90,24 @@ function drawBubbles(ctx, { x, y, radius = 40, text, fillColor = '#e74c3c' , sel
   ctx?.fillText(text, x, y, radius * 1.8);
 }
 
-function renderAll() {
+/**
+ * Paints first edges and after bubbles.
+ */
+function renderAll()
+{
   if (!canvas || !ctx) return;
   ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // 1. Paint all edges FIRST (iterating through each parent's childs array)
+  bubbles.forEach((parentBubble) => {
+    if (Array.isArray(parentBubble.childs)) {
+      parentBubble.childs.forEach((childBubble) => {
+        drawEdge(ctx, parentBubble, childBubble);
+      });
+    }
+  });
+
+  // 2. Paint all bubbles ON TOP so circles occlude the edges at their boundaries
   bubbles.forEach((bubble) => drawBubbles(ctx, bubble));
 }
 
@@ -86,15 +116,34 @@ function renderAll() {
  * @param {number} x
  * @param {number} y
  */
-function promptBubbleLabel(x, y) {
+function promptBubbleLabel(x, y, parentBubble = null)
+{
   if (!canvas) return;
 
-  // 1. Add the new blue circle with empty text first so it appears immediately
-  const newBubble = { x, y, radius: 40, text: '', fillColor: '#3498db' };
+  // Add the new blue circle with empty text first so it appears immediately
+  const newBubble = {
+    x,
+    y,
+    radius: 40,
+    text: '',
+    fillColor: '#3498db',
+    selected: false,
+    parent: parentBubble,
+    childs: [],
+  };
+
+  // Add this child into the parent's childs array (supports multiple children per parent)
+  if (parentBubble) {
+    if (!Array.isArray(parentBubble.childs)) {
+      parentBubble.childs = [];
+    }
+    parentBubble.childs.push(newBubble);
+  }
+
   bubbles.push(newBubble);
   renderAll();
 
-  // 2. Create a floating <input> positioned over the circle's viewport coordinates
+  // Create a floating <input> positioned over the circle's viewport coordinates
   const rect = canvas.getBoundingClientRect();
   const input = document.createElement('input');
   input.type = 'text';
@@ -127,22 +176,31 @@ function promptBubbleLabel(x, y) {
     const trimmed = input.value.trim();
     if (save && trimmed) {
       newBubble.text = trimmed;
-    } else if (!save) {
-      // Cancel with Escape removes the unfinished bubble
+    }
+    else if (!save)
+    {
+      // Cancel with Escape: remove bubble and unlink from parent's childs array
       bubbles.pop();
+      if (parentBubble && Array.isArray(parentBubble.childs))
+      {
+        parentBubble.childs = parentBubble.childs.filter((c) => c !== newBubble);
+      }
     }
 
     input.remove();
     renderAll();
   };
 
-  // 3. Commit on Return (Enter) or cancel on Escape
+  // Commit on Return (Enter) or cancel on Escape
   input.addEventListener('keydown', (event) => {
     event.stopPropagation(); // Prevent triggering canvas shortcuts while typing
-    if (event.key === 'Enter') {
+    if (event.key === 'Enter')
+    {
       event.preventDefault();
       finishEditing(true);
-    } else if (event.key === 'Escape') {
+    }
+    else if (event.key === 'Escape')
+    {
       event.preventDefault();
       finishEditing(false);
     }
@@ -152,21 +210,75 @@ function promptBubbleLabel(x, y) {
   input.addEventListener('blur', () => finishEditing(true));
 }
   
+// Track active drag state
+const dragState = {
+  isDragging: false,
+  offsetX: 0,
+  offsetY: 0,
+};
+
 if (canvas) {
-  // 1. Track mouse position relative to the canvas top-left corner
+  // Track mouse position and handle dragging
   canvas.addEventListener('pointermove', (event) => {
     const rect = canvas.getBoundingClientRect();
     mouse.x = event.clientX - rect.left;
     mouse.y = event.clientY - rect.top;
     mouse.isOverCanvas = true;
+
+    if (dragState.isDragging && selectedBubbles.length > 0) {
+      const activeBubble = selectedBubbles[0];
+      const r = activeBubble.radius ?? radius;
+
+      // Update position using the initial grab offset, clamped inside canvas bounds
+      activeBubble.x = Math.max(r, Math.min(canvas.width - r, mouse.x - dragState.offsetX));
+      activeBubble.y = Math.max(r, Math.min(canvas.height - r, mouse.y - dragState.offsetY));
+
+      renderAll();
+    }
   });
 
   canvas.addEventListener('pointerleave', () => {
     mouse.isOverCanvas = false;
   });
+
+  // Left-click selection & start drag
+  canvas.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return; // Only respond to left-click
+
+    const rect = canvas.getBoundingClientRect();
+    const clickX = event.clientX - rect.left;
+    const clickY = event.clientY - rect.top;
+
+    const clickedBubble = getBubbleAt(clickX, clickY);
+    setSelectedBubble(clickedBubble);
+
+    if (clickedBubble) {
+      dragState.isDragging = true;
+      dragState.offsetX = clickX - clickedBubble.x;
+      dragState.offsetY = clickY - clickedBubble.y;
+      canvas.style.cursor = 'grabbing';
+      canvas.setPointerCapture(event.pointerId);
+    }
+
+    renderAll();
+  });
+
+  // Release button to stop dragging and leave bubble at its new position
+  const stopDragging = (event) => {
+    if (!dragState.isDragging) return;
+    dragState.isDragging = false;
+    canvas.style.cursor = 'default';
+    if (canvas.hasPointerCapture(event.pointerId)) {
+      canvas.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  canvas.addEventListener('pointerup', stopDragging);
+  canvas.addEventListener('pointercancel', stopDragging);
 }
 
-// 2. Listen for the 'c' key
+// Listen for the 'n': new independent bubble
+// Listen for the 'c': child bubble of selected one
 window.addEventListener('keydown', (event) => {
   // Ignore key presses while typing inside an <input> or <textarea>
   if (event.target instanceof HTMLInputElement ||
@@ -180,8 +292,10 @@ window.addEventListener('keydown', (event) => {
   {
     return;
   }
+
+  const key = event.key.toLowerCase();
   
-  if (event.key.toLowerCase() === 'c')
+  if (key === 'n')
   {
     // Stop Firefox from opening the Quick Find bar at the bottom
     event.preventDefault();
@@ -189,21 +303,40 @@ window.addEventListener('keydown', (event) => {
 
     if (!event.repeat && mouse.isOverCanvas)
     {
-      promptBubbleLabel(mouse.x, mouse.y);
+      promptBubbleLabel(mouse.x, mouse.y, null);
     }    
+  }
+  else if (key === 'c')
+  {
+    event.preventDefault();
+    // Keep the parent selected so you can press 'c' repeatedly to add multiple children
+    if (!event.repeat && mouse.isOverCanvas && selectedBubbles.length > 0)
+    {
+      promptBubbleLabel(mouse.x,mouse.y,selectedBubbles[0]);
+    }
   }
 });
 
 /**
  * Prompts the user for a file location and saves the `bubbles` array as JSON.
+ * Uses array indices for `parent` and `childs` to avoid circular JSON references.
  */
-async function saveBubblesToJson() {
-  const jsonString = JSON.stringify(bubbles, null, 2);
+async function saveBubblesToJson()
+{
+  const serializableBubbles = bubbles.map((b) => ({
+    ...b,
+    parent: b.parent ? bubbles.indexOf(b.parent) : null,
+    childs: Array.isArray(b.childs) ? b.childs.map((c) => bubbles.indexOf(c)) : [],
+  }));
+  
+  const jsonString = JSON.stringify(serializableBubbles, null, 2);
   const blob = new Blob([jsonString], { type: 'application/json' });
 
-  // 1. Modern File System Access API (Chrome / Edge / Brave)
-  if ('showSaveFilePicker' in window) {
-    try {
+  // Modern File System Access API (Chrome / Edge / Brave)
+  if ('showSaveFilePicker' in window)
+  {
+    try
+    {
       const fileHandle = await /** @type {any} */ (window).showSaveFilePicker({
         suggestedName: 'bubbles.json',
         types: [
@@ -218,14 +351,15 @@ async function saveBubblesToJson() {
       await writable.write(blob);
       await writable.close();
       return;
-    } catch (err) {
+    } catch (err)
+    {
       // User cancelled the save dialog
       if (err instanceof DOMException && err.name === 'AbortError') return;
       throw err;
     }
   }
 
-  // 2. Fallback for Firefox (triggers browser Save File / Download dialog)
+  // Fallback for Firefox (triggers browser Save File / Download dialog)
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
