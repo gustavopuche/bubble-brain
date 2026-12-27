@@ -28,6 +28,22 @@ let bubbles = [
 /** @type {typeof bubbles} */
 const selectedBubbles = [];
 
+/** @type {Bubble | null} */
+let linkingChildBubble = null;
+
+/**
+ * Links parentBubble and childBubble bidirectionally if not already connected.
+ * @param {Bubble} childBubble
+ * @param {Bubble} parentBubble
+ */
+function addParentLink(childBubble, parentBubble) {
+  if (childBubble === parentBubble) return; // Prevent self-loop
+  if (childBubble.parents.includes(parentBubble)) return; // Prevent duplicate edge
+
+  childBubble.parents.push(parentBubble);
+  parentBubble.childs.push(childBubble);
+}
+
 /**
  * Helper to select a single bubble (or pass null to deselect all)
  * @param {Bubble | null} targetBubble
@@ -96,7 +112,7 @@ function drawBubbles(ctx, { x, y, radius = 40, text, fillColor = '#e74c3c' , sel
     ctx.strokeStyle = '#2c3e50'; // Change to '#f1c40f' or '#ffffff' if your canvas background is dark
     ctx.stroke();
   }
-  
+
   ctx.fillStyle = '#2c3e50';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -119,6 +135,19 @@ function renderAll()
       });
     }
   });
+
+  // 1b. Draw dashed preview line when waiting for user to click a parent bubble
+  if (linkingChildBubble) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.setLineDash([6, 4]);
+    ctx.moveTo(linkingChildBubble.x, linkingChildBubble.y);
+    ctx.lineTo(mouse.x, mouse.y);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#3498db';
+    ctx.stroke();
+    ctx.restore();
+  }
 
   // 2. Paint all bubbles ON TOP so circles occlude the edges at their boundaries
   bubbles.forEach((bubble) => drawBubbles(ctx, bubble));
@@ -207,7 +236,7 @@ function promptBubbleLabel(x, y, parentBubble = null)
       finishEditing(false);
     }
   });
-  
+
   // Also save if the user clicks outside the input
   input.addEventListener('blur', () => finishEditing(true));
 }
@@ -224,11 +253,10 @@ function deleteBubble(selectedBubble)
     {
       selectedBubble.parents.forEach((parent) =>
       {
-        
         parent.childs = parent.childs.filter(child => child !== selectedBubble);
       });
     }
-    
+
     if (Array.isArray(selectedBubble.childs))
     {
       selectedBubble.childs.forEach((child) =>
@@ -236,7 +264,7 @@ function deleteBubble(selectedBubble)
         child.parents = child.parents.filter(parent => parent !== selectedBubble);
       });
     }
-    
+
     bubbles = bubbles.filter(bubble => bubble !== selectedBubble);
     renderAll();
   }
@@ -256,6 +284,12 @@ if (canvas) {
     mouse.x = event.clientX - rect.left;
     mouse.y = event.clientY - rect.top;
     mouse.isOverCanvas = true;
+
+    if (linkingChildBubble)
+    {
+      renderAll();
+      return;
+    }
 
     if (dragState.isDragging && selectedBubbles.length > 0) {
       const activeBubble = selectedBubbles[0];
@@ -282,6 +316,21 @@ if (canvas) {
     const clickY = event.clientY - rect.top;
 
     const clickedBubble = getBubbleAt(clickX, clickY);
+
+    // If waiting to pick a parent bubble, link it and exit linking mode
+    if (linkingChildBubble)
+    {
+      if (clickedBubble)
+      {
+        addParentLink(linkingChildBubble, clickedBubble);
+      }
+
+      linkingChildBubble = null;
+      canvas.style.cursor = 'default';
+      renderAll();
+      return;
+    }
+
     setSelectedBubble(clickedBubble);
 
     if (clickedBubble) {
@@ -326,7 +375,7 @@ window.addEventListener('keydown', (event) => {
   }
 
   const key = event.key.toLowerCase();
-  
+
   if (key === 'n')
   {
     // Stop Firefox from opening the Quick Find bar at the bottom
@@ -336,7 +385,7 @@ window.addEventListener('keydown', (event) => {
     if (!event.repeat && mouse.isOverCanvas)
     {
       promptBubbleLabel(mouse.x, mouse.y, null);
-    }    
+    }
   }
   else if (key === 'c')
   {
@@ -355,6 +404,23 @@ window.addEventListener('keydown', (event) => {
       deleteBubble(selectedBubbles[0]);
     }
   }
+  else if (key === 'p')
+  {
+    event.preventDefault();
+    if (!event.repeat && selectedBubbles.length > 0 && canvas)
+    {
+      linkingChildBubble = selectedBubbles[0];
+      canvas.style.cursor = 'crosshair';
+      renderAll();
+    }
+  }
+  else if (key === 'escape' && linkingChildBubble)
+  {
+    event.preventDefault();
+    linkingChildBubble = null;
+    if (canvas) canvas.style.cursor = 'default';
+    renderAll();
+  }
 });
 
 /**
@@ -368,7 +434,7 @@ async function saveBubblesToJson()
     parents: Array.isArray(b.parents) ? b.parents.map((c) => bubbles.indexOf(c)) : [],
     childs: Array.isArray(b.childs) ? b.childs.map((c) => bubbles.indexOf(c)) : [],
   }));
-  
+
   const jsonString = JSON.stringify(serializableBubbles, null, 2);
   const blob = new Blob([jsonString], { type: 'application/json' });
 
