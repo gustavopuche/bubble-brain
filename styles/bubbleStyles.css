@@ -69,3 +69,13 @@ canvas {
 .bubble-label-input::placeholder {
   color: rgba(255, 255, 255, 0.7);
 }
+
+.bubble-color-input {
+  position: fixed;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  border: none;
+  padding: 0;
+  pointer-events: none;
+}

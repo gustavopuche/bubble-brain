@@ -218,6 +218,48 @@ function editBubbleLabel(targetBubble, { isNew = false } = {}) {
 }
 
 /**
+ * Opens the native browser color picker to update a bubble's fillColor.
+ * @param {Bubble} targetBubble
+ */
+function promptBubbleColor(targetBubble) {
+  if (!canvas || !targetBubble) return;
+
+  // Cancel any active drag or parent-linking state
+  dragState.isDragging = false;
+  linkingChildBubble = null;
+  canvas.style.cursor = 'default';
+
+  const rect = canvas.getBoundingClientRect();
+  const colorInput = document.createElement('input');
+  colorInput.type = 'color';
+  colorInput.value = targetBubble.fillColor;
+  colorInput.className = 'bubble-color-input';
+  colorInput.style.left = `${rect.left + targetBubble.x}px`;
+  colorInput.style.top = `${rect.top + targetBubble.y}px`;
+
+  document.body.appendChild(colorInput);
+
+  // Live-preview the bubble color as the user drags across the color wheel
+  colorInput.addEventListener('input', () => {
+    targetBubble.fillColor = colorInput.value;
+    renderAll();
+  });
+
+  // Clean up the temporary input once the picker closes
+  const cleanup = () => colorInput.remove();
+  colorInput.addEventListener('change', cleanup);
+  colorInput.addEventListener('blur', cleanup);
+
+  // Open the native color picker dialog
+  if (typeof colorInput.showPicker === 'function') {
+    colorInput.showPicker();
+  } else {
+    colorInput.click();
+  }
+}
+
+
+/**
  * Creates a new bubble at (x, y), optionally links it to parentBubble,
  * and opens the inline label editor.
  * @param {number} x
@@ -246,95 +288,6 @@ function promptBubbleLabel(x, y, parentBubble = null) {
   bubbles.push(newBubble);
   editBubbleLabel(newBubble, { isNew: true });
 }
-
-
-// /**
-//  * Spawns an inline <input> centered over (x, y) and commits the text on Enter.
-//  * @param {number} x
-//  * @param {number} y
-//  */
-// function promptBubbleLabel(x, y, parentBubble = null)
-// {
-//   if (!canvas) return;
-
-//   // Add the new blue circle with empty text first so it appears immediately
-//   const newBubble = {
-//     x,
-//     y,
-//     radius: 40,
-//     text: '',
-//     fillColor: '#3498db',
-//     selected: false,
-//     parents: [],
-//     childs: [],
-//   };
-
-//   // Add the parentBubble to the parents array.
-//   // Add this child into the parent's childs array (supports multiple children per parent)
-//   if (parentBubble) {
-//     newBubble.parents.push(parentBubble);
-//     if (!Array.isArray(parentBubble.childs)) {
-//       parentBubble.childs = [];
-//     }
-//     parentBubble.childs.push(newBubble);
-//   }
-
-//   bubbles.push(newBubble);
-//   renderAll();
-
-//   // Create a floating <input> positioned over the circle's viewport coordinates
-//   const rect = canvas.getBoundingClientRect();
-//   const input = document.createElement('input');
-//   input.type = 'text';
-//   input.placeholder = 'Name...';
-//   input.className = 'bubble-label-input';
-//   input.style.left = `${rect.left + x}px`;
-//   input.style.top = `${rect.top + y}px`;
-
-//   document.body.appendChild(input);
-//   input.focus();
-
-//   let finished = false;
-//   const finishEditing = (save) => {
-//     if (finished) return;
-//     finished = true;
-
-//     const trimmed = input.value.trim();
-//     if (save && trimmed) {
-//       newBubble.text = trimmed;
-//     }
-//     else if (!save)
-//     {
-//       // Cancel with Escape: remove bubble and unlink from parent's childs array
-//       bubbles.pop();
-//       if (parentBubble && Array.isArray(parentBubble.childs))
-//       {
-//         parentBubble.childs = parentBubble.childs.filter((c) => c !== newBubble);
-//       }
-//     }
-
-//     input.remove();
-//     renderAll();
-//   };
-
-//   // Commit on Return (Enter) or cancel on Escape
-//   input.addEventListener('keydown', (event) => {
-//     event.stopPropagation(); // Prevent triggering canvas shortcuts while typing
-//     if (event.key === 'Enter')
-//     {
-//       event.preventDefault();
-//       finishEditing(true);
-//     }
-//     else if (event.key === 'Escape')
-//     {
-//       event.preventDefault();
-//       finishEditing(false);
-//     }
-//   });
-
-//   // Also save if the user clicks outside the input
-//   input.addEventListener('blur', () => finishEditing(true));
-// }
 
 /**
  * Deletes the selected bubble, unlinks it from its parents, and orphans its children
@@ -536,6 +489,14 @@ window.addEventListener('keydown', (event) => {
     if (!event.repeat && selectedBubbles.length > 0)
     {
       editBubbleLabel(selectedBubbles[0]);
+    }
+  }
+  else if (key === 'f3')
+  {
+    event.preventDefault();
+    if (!event.repeat && selectedBubbles.length > 0)
+    {
+      promptBubbleColor(selectedBubbles[0]);
     }
   }
 });
