@@ -154,15 +154,80 @@ function renderAll()
 }
 
 /**
- * Spawns an inline <input> centered over (x, y) and commits the text on Enter.
+ * Spawns an inline <input> centered over a bubble to edit its label.
+ * When `isNew` is true, cancelling with Escape deletes the newly created bubble.
+ * @param {Bubble} targetBubble
+ * @param {{ isNew?: boolean }} [options]
+ */
+function editBubbleLabel(targetBubble, { isNew = false } = {}) {
+  if (!canvas || !targetBubble) return;
+
+  // Cancel any active drag or parent-linking state before editing
+  dragState.isDragging = false;
+  linkingChildBubble = null;
+  canvas.style.cursor = 'default';
+
+  const originalText = targetBubble.text;
+  targetBubble.text = ''; // Hide canvas text while typing so it doesn't overlap
+  renderAll();
+
+  const rect = canvas.getBoundingClientRect();
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.value = originalText;
+  input.placeholder = 'Name...';
+  input.className = 'bubble-label-input';
+  input.style.left = `${rect.left + targetBubble.x}px`;
+  input.style.top = `${rect.top + targetBubble.y}px`;
+
+  document.body.appendChild(input);
+  input.focus();
+  if (originalText) input.select();
+
+  let finished = false;
+  const finishEditing = (save) => {
+    if (finished) return;
+    finished = true;
+
+    const trimmed = input.value.trim();
+    if (save && trimmed) {
+      targetBubble.text = trimmed;
+    } else if (!save && isNew) {
+      // Cancel on a brand-new bubble: remove it and unlink from any parent
+      deleteBubble(targetBubble);
+    } else {
+      targetBubble.text = originalText;
+    }
+
+    input.remove();
+    renderAll();
+  };
+
+  input.addEventListener('keydown', (event) => {
+    event.stopPropagation(); // Prevent triggering canvas shortcuts while typing
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      finishEditing(true);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      finishEditing(false);
+    }
+  });
+
+  input.addEventListener('blur', () => finishEditing(true));
+}
+
+/**
+ * Creates a new bubble at (x, y), optionally links it to parentBubble,
+ * and opens the inline label editor.
  * @param {number} x
  * @param {number} y
+ * @param {Bubble | null} [parentBubble]
  */
-function promptBubbleLabel(x, y, parentBubble = null)
-{
+function promptBubbleLabel(x, y, parentBubble = null) {
   if (!canvas) return;
 
-  // Add the new blue circle with empty text first so it appears immediately
+  /** @type {Bubble} */
   const newBubble = {
     x,
     y,
@@ -174,72 +239,102 @@ function promptBubbleLabel(x, y, parentBubble = null)
     childs: [],
   };
 
-  // Add the parentBubble to the parents array.
-  // Add this child into the parent's childs array (supports multiple children per parent)
   if (parentBubble) {
-    newBubble.parents.push(parentBubble);
-    if (!Array.isArray(parentBubble.childs)) {
-      parentBubble.childs = [];
-    }
-    parentBubble.childs.push(newBubble);
+    addParentLink(newBubble, parentBubble);
   }
 
   bubbles.push(newBubble);
-  renderAll();
-
-  // Create a floating <input> positioned over the circle's viewport coordinates
-  const rect = canvas.getBoundingClientRect();
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.placeholder = 'Name...';
-  input.className = 'bubble-label-input';
-  input.style.left = `${rect.left + x}px`;
-  input.style.top = `${rect.top + y}px`;
-
-  document.body.appendChild(input);
-  input.focus();
-
-  let finished = false;
-  const finishEditing = (save) => {
-    if (finished) return;
-    finished = true;
-
-    const trimmed = input.value.trim();
-    if (save && trimmed) {
-      newBubble.text = trimmed;
-    }
-    else if (!save)
-    {
-      // Cancel with Escape: remove bubble and unlink from parent's childs array
-      bubbles.pop();
-      if (parentBubble && Array.isArray(parentBubble.childs))
-      {
-        parentBubble.childs = parentBubble.childs.filter((c) => c !== newBubble);
-      }
-    }
-
-    input.remove();
-    renderAll();
-  };
-
-  // Commit on Return (Enter) or cancel on Escape
-  input.addEventListener('keydown', (event) => {
-    event.stopPropagation(); // Prevent triggering canvas shortcuts while typing
-    if (event.key === 'Enter')
-    {
-      event.preventDefault();
-      finishEditing(true);
-    }
-    else if (event.key === 'Escape')
-    {
-      event.preventDefault();
-      finishEditing(false);
-    }
-  });
-
-  // Also save if the user clicks outside the input
-  input.addEventListener('blur', () => finishEditing(true));
+  editBubbleLabel(newBubble, { isNew: true });
 }
+
+
+// /**
+//  * Spawns an inline <input> centered over (x, y) and commits the text on Enter.
+//  * @param {number} x
+//  * @param {number} y
+//  */
+// function promptBubbleLabel(x, y, parentBubble = null)
+// {
+//   if (!canvas) return;
+
+//   // Add the new blue circle with empty text first so it appears immediately
+//   const newBubble = {
+//     x,
+//     y,
+//     radius: 40,
+//     text: '',
+//     fillColor: '#3498db',
+//     selected: false,
+//     parents: [],
+//     childs: [],
+//   };
+
+//   // Add the parentBubble to the parents array.
+//   // Add this child into the parent's childs array (supports multiple children per parent)
+//   if (parentBubble) {
+//     newBubble.parents.push(parentBubble);
+//     if (!Array.isArray(parentBubble.childs)) {
+//       parentBubble.childs = [];
+//     }
+//     parentBubble.childs.push(newBubble);
+//   }
+
+//   bubbles.push(newBubble);
+//   renderAll();
+
+//   // Create a floating <input> positioned over the circle's viewport coordinates
+//   const rect = canvas.getBoundingClientRect();
+//   const input = document.createElement('input');
+//   input.type = 'text';
+//   input.placeholder = 'Name...';
+//   input.className = 'bubble-label-input';
+//   input.style.left = `${rect.left + x}px`;
+//   input.style.top = `${rect.top + y}px`;
+
+//   document.body.appendChild(input);
+//   input.focus();
+
+//   let finished = false;
+//   const finishEditing = (save) => {
+//     if (finished) return;
+//     finished = true;
+
+//     const trimmed = input.value.trim();
+//     if (save && trimmed) {
+//       newBubble.text = trimmed;
+//     }
+//     else if (!save)
+//     {
+//       // Cancel with Escape: remove bubble and unlink from parent's childs array
+//       bubbles.pop();
+//       if (parentBubble && Array.isArray(parentBubble.childs))
+//       {
+//         parentBubble.childs = parentBubble.childs.filter((c) => c !== newBubble);
+//       }
+//     }
+
+//     input.remove();
+//     renderAll();
+//   };
+
+//   // Commit on Return (Enter) or cancel on Escape
+//   input.addEventListener('keydown', (event) => {
+//     event.stopPropagation(); // Prevent triggering canvas shortcuts while typing
+//     if (event.key === 'Enter')
+//     {
+//       event.preventDefault();
+//       finishEditing(true);
+//     }
+//     else if (event.key === 'Escape')
+//     {
+//       event.preventDefault();
+//       finishEditing(false);
+//     }
+//   });
+
+//   // Also save if the user clicks outside the input
+//   input.addEventListener('blur', () => finishEditing(true));
+// }
 
 /**
  * Deletes the selected bubble, unlinks it from its parents, and orphans its children
@@ -356,6 +451,20 @@ if (canvas) {
 
   canvas.addEventListener('pointerup', stopDragging);
   canvas.addEventListener('pointercancel', stopDragging);
+
+  // Double-click a bubble to edit its label
+  canvas.addEventListener('dblclick', (event) => {
+    const rect = canvas.getBoundingClientRect();
+    const clickX = event.clientX - rect.left;
+    const clickY = event.clientY - rect.top;
+
+    const clickedBubble = getBubbleAt(clickX, clickY);
+    if (clickedBubble)
+    {
+      setSelectedBubble(clickedBubble);
+      editBubbleLabel(clickedBubble);
+    }
+  });
 }
 
 // Listen for the 'n': new independent bubble
@@ -421,6 +530,14 @@ window.addEventListener('keydown', (event) => {
     if (canvas) canvas.style.cursor = 'default';
     renderAll();
   }
+  else if (key === 'f2')
+  {
+    event.preventDefault();
+    if (!event.repeat && selectedBubbles.length > 0)
+    {
+      editBubbleLabel(selectedBubbles[0]);
+    }
+  }
 });
 
 /**
@@ -475,6 +592,101 @@ async function saveBubblesToJson()
   link.remove();
   URL.revokeObjectURL(url);
 }
+
+/**
+ * Prompts the user to pick a JSON file and reconstructs the `bubbles` array,
+ * resolving saved `parents` and `childs` array indices back into object references.
+ */
+async function loadBubblesFromJson() {
+  /** @type {string | null} */
+  let jsonText = null;
+
+  // Modern File System Access API (Chrome / Edge / Brave)
+  if ('showOpenFilePicker' in window) {
+    try {
+      const [fileHandle] = await /** @type {any} */ (window).showOpenFilePicker({
+        multiple: false,
+        types: [
+          {
+            description: 'JSON Files',
+            accept: { 'application/json': ['.json'] },
+          },
+        ],
+      });
+      const file = await fileHandle.getFile();
+      jsonText = await file.text();
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      throw err;
+    }
+  } else {
+    // Fallback for Firefox / Safari
+    jsonText = await new Promise((resolve) => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.json,application/json';
+      input.addEventListener('change', async () => {
+        const file = input.files?.[0];
+        resolve(file ? await file.text() : null);
+      });
+      input.click();
+    });
+  }
+
+  if (!jsonText) return;
+
+  try {
+    const parsed = JSON.parse(jsonText);
+    if (!Array.isArray(parsed)) {
+      throw new Error('Invalid format: expected an array of bubbles.');
+    }
+
+    // Pass 1: Create Bubble objects with empty parents/childs arrays
+    /** @type {Bubble[]} */
+    const restoredBubbles = parsed.map((item) => ({
+      x: Number(item.x) || 0,
+      y: Number(item.y) || 0,
+      radius: item.radius ?? radius,
+      text: String(item.text ?? ''),
+      fillColor: String(item.fillColor ?? '#3498db'),
+      selected: false,
+      parents: [],
+      childs: [],
+    }));
+
+    // Pass 2: Re-link object references from saved index arrays
+    parsed.forEach((item, index) => {
+      const current = restoredBubbles[index];
+
+      if (Array.isArray(item.parents)) {
+        current.parents = item.parents
+          .map((/** @type {number} */ parentIdx) => restoredBubbles[parentIdx])
+          .filter(Boolean);
+      }
+
+      if (Array.isArray(item.childs)) {
+        current.childs = item.childs
+          .map((/** @type {number} */ childIdx) => restoredBubbles[childIdx])
+          .filter(Boolean);
+      }
+    });
+
+    // Replace active state and redraw
+    bubbles = restoredBubbles;
+    selectedBubbles.length = 0;
+    linkingChildBubble = null;
+    if (canvas) canvas.style.cursor = 'default';
+    renderAll();
+  } catch (err) {
+    console.error('Failed to load bubbles JSON:', err);
+    alert('Could not load bubbles.json. Please verify the file format.');
+  }
+}
+
+const loadBtn = document.getElementById('loadBtn');
+loadBtn?.addEventListener('click', () => {
+  loadBubblesFromJson();
+});
 
 const saveBtn = document.getElementById('saveBtn');
 saveBtn?.addEventListener('click', () => {
