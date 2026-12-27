@@ -1,6 +1,6 @@
 * Goals
 - Create a visual mind mapping editor and viewer
-* Ideas [6/10]
+* Ideas [7/10]
 - [X] Store the data as json array of objects
 - [X] First paint bubbles that store a text caption
 - [X] Next Save objects in a file
@@ -8,6 +8,8 @@
 - [X] Next Select one clicking and on it and clicking in background deselect all.
 - [X] Next move bubbles
 - [X] Next Paint line between parent and his sons
-- [ ] Next delete selected element
+- [-] Next delete selected element [1/2]
+  - [X] 'd' delete the element and make its sons orphans
+  - [ ] 'D' delete the element and his sons also
 - [ ] Add parent
-- [ ] remove parent
+- [X] remove parent (it is included in delete selected element 'd'

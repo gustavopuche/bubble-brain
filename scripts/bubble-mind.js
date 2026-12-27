@@ -7,9 +7,22 @@ const radius = 40;
 // Store the latest mouse position relative to the canvas
 const mouse = { x: 0, y: 0, isOverCanvas: false };
 
-const bubbles = [
-  { x: 130, y: 200, text: "Kingdom", fillColor: '#e74c3c', selected: false, parent: null , childs: [] },
-  { x: 270, y: 200, text: "Jehovah", fillColor: '#2ecc71', selected: false, parent: null , childs: [] },
+/**
+ * @typedef {Object} Bubble
+ * @property {number} x
+ * @property {number} y
+ * @property {number} [radius]
+ * @property {string} text
+ * @property {string} fillColor
+ * @property {boolean} selected
+ * @property {Bubble[]} parents
+ * @property {Bubble[]} childs
+ */
+
+/** @type {Bubble[]} */
+let bubbles = [
+  { x: 130, y: 200, text: "Kingdom", fillColor: '#e74c3c', selected: false, parents: [] , childs: [] },
+  { x: 270, y: 200, text: "Jehovah", fillColor: '#2ecc71', selected: false, parents: [] , childs: [] },
 ];
 
 /** @type {typeof bubbles} */
@@ -17,7 +30,7 @@ const selectedBubbles = [];
 
 /**
  * Helper to select a single bubble (or pass null to deselect all)
- * @param {typeof bubbles[0] | null} targetBubble
+ * @param {Bubble | null} targetBubble
  */
 function setSelectedBubble(targetBubble) {
   // Reset all bubbles and clear the selected array
@@ -55,8 +68,8 @@ function getBubbleAt(px, py) {
 /**
  * Draws an edge from parent center to child center
  * @param {CanvasRenderingContext2D} ctx
- * @param {typeof bubbles[0]} parent
- * @param {typeof bubbles[0]} child
+ * @param {Bubble | null} parent
+ * @param {Bubble | null} child
  */
 function drawEdge(ctx, parent, child) {
   ctx.beginPath();
@@ -128,12 +141,14 @@ function promptBubbleLabel(x, y, parentBubble = null)
     text: '',
     fillColor: '#3498db',
     selected: false,
-    parent: parentBubble,
+    parents: [],
     childs: [],
   };
 
+  // Add the parentBubble to the parents array.
   // Add this child into the parent's childs array (supports multiple children per parent)
   if (parentBubble) {
+    newBubble.parents.push(parentBubble);
     if (!Array.isArray(parentBubble.childs)) {
       parentBubble.childs = [];
     }
@@ -148,22 +163,9 @@ function promptBubbleLabel(x, y, parentBubble = null)
   const input = document.createElement('input');
   input.type = 'text';
   input.placeholder = 'Name...';
-
-  Object.assign(input.style, {
-    position: 'fixed',
-    left: `${rect.left + x}px`,
-    top: `${rect.top + y}px`,
-    transform: 'translate(-50%, -50%)',
-    width: '72px',
-    textAlign: 'center',
-    font: 'bold 14px sans-serif',
-    color: '#ffffff',
-    background: 'transparent',
-    border: 'none',
-    borderBottom: '1px solid rgba(255, 255, 255, 0.8)',
-    outline: 'none',
-    zIndex: '1000',
-  });
+  input.className = 'bubble-label-input';
+  input.style.left = `${rect.left + x}px`;
+  input.style.top = `${rect.top + y}px`;
 
   document.body.appendChild(input);
   input.focus();
@@ -209,7 +211,37 @@ function promptBubbleLabel(x, y, parentBubble = null)
   // Also save if the user clicks outside the input
   input.addEventListener('blur', () => finishEditing(true));
 }
-  
+
+/**
+ * Deletes the selected bubble, unlinks it from its parents, and orphans its children
+ * @param {Bubble | null} selectedBubble
+ */
+function deleteBubble(selectedBubble)
+{
+  if (selectedBubble)
+  {
+    if (Array.isArray(selectedBubble.parents))
+    {
+      selectedBubble.parents.forEach((parent) =>
+      {
+        
+        parent.childs = parent.childs.filter(child => child !== selectedBubble);
+      });
+    }
+    
+    if (Array.isArray(selectedBubble.childs))
+    {
+      selectedBubble.childs.forEach((child) =>
+      {
+        child.parents = child.parents.filter(parent => parent !== selectedBubble);
+      });
+    }
+    
+    bubbles = bubbles.filter(bubble => bubble !== selectedBubble);
+    renderAll();
+  }
+}
+
 // Track active drag state
 const dragState = {
   isDragging: false,
@@ -315,6 +347,14 @@ window.addEventListener('keydown', (event) => {
       promptBubbleLabel(mouse.x,mouse.y,selectedBubbles[0]);
     }
   }
+  else if (key === 'd')
+  {
+    event.preventDefault();
+    if (Array.isArray(selectedBubbles))
+    {
+      deleteBubble(selectedBubbles[0]);
+    }
+  }
 });
 
 /**
@@ -325,7 +365,7 @@ async function saveBubblesToJson()
 {
   const serializableBubbles = bubbles.map((b) => ({
     ...b,
-    parent: b.parent ? bubbles.indexOf(b.parent) : null,
+    parents: Array.isArray(b.parents) ? b.parents.map((c) => bubbles.indexOf(c)) : [],
     childs: Array.isArray(b.childs) ? b.childs.map((c) => bubbles.indexOf(c)) : [],
   }));
   

@@ -50,3 +50,22 @@ canvas {
 #sidePanel button:hover {
   background-color: #2980b9;
 }
+
+.bubble-label-input {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  width: 72px;
+  text-align: center;
+  font: bold 14px sans-serif;
+  color: #ffffff;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.8);
+  outline: none;
+  z-index: 1000;
+}
+
+/* Optional: style the placeholder text too */
+.bubble-label-input::placeholder {
+  color: rgba(255, 255, 255, 0.7);
+}
