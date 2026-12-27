@@ -12,7 +12,18 @@
     
     <aside id="sidePanel">
       <h3>Bubble Brain</h3>
-      <p>Press <strong>C</strong> over the canvas to add a bubble.</p>
+      <div class="shortcuts-guide">
+        <h4>Shortcuts</h4>
+        <ul class="shortcuts-list">
+          <li><kbd>N</kbd> <span>New bubble at cursor</span></li>
+          <li><kbd>C</kbd> <span>New child of selected</span></li>
+          <li><kbd>P</kbd> <span>Link parent to selected</span></li>
+          <li><kbd>D</kbd> <span>Delete selected bubble</span></li>
+          <li><kbd>F2</kbd> <span>Rename (or double-click)</span></li>
+          <li><kbd>F3</kbd> <span>Change bubble color</span></li>
+          <li><kbd>Esc</kbd> <span>Cancel action</span></li>
+        </ul>
+      </div>
       <button id="saveBtn" type="button">Save Bubbles (JSON)</button>
       <button id="loadBtn">Load Bubbles (JSON)</button>
     </aside>

@@ -1,15 +1,25 @@
 * Goals
 - Create a visual mind mapping editor and viewer
-* Ideas [7/10]
+* Ideas [11/14]
 - [X] Store the data as json array of objects
 - [X] First paint bubbles that store a text caption
 - [X] Next Save objects in a file
-- [ ] Next Open a file an read all the objects
+- [X] Next Open a file an read all the objects
 - [X] Next Select one clicking and on it and clicking in background deselect all.
 - [X] Next move bubbles
 - [X] Next Paint line between parent and his sons
 - [-] Next delete selected element [1/2]
   - [X] 'd' delete the element and make its sons orphans
   - [ ] 'D' delete the element and his sons also
-- [ ] Add parent
+- [X] 'p' add parent link 
 - [X] remove parent (it is included in delete selected element 'd'
+- [X] Dbclick or F2 to edit name
+- [X] F3 to change bubble color
+- [ ] Add images [0/3]
+  - [ ] Load array of small images
+  - [ ] Link images to the bubble
+  - [ ] Unlink image
+- [ ] Bubbles edit [0/3]
+  - [ ] Auto-resizing bubble radius when long text labels are entered
+  - [ ] A visible color swatch button in #sidePanel synced with the selected bubble
+  - [ ] Panning and zooming on the canvas for larger mind maps
