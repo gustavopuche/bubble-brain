@@ -32,6 +32,130 @@ const selectedBubbles = [];
 let linkingChildBubble = null;
 
 /**
+ * @typedef {Object} Image
+ * @property {string} name
+ * @property {HTMLImageElement} data
+ * @property {number} proportion
+ */
+
+/** @type {Image[]} */
+let images = [];
+
+const bottomPanel = document.getElementById('bottomPanel');
+
+/**
+ * Renders all loaded items from `images` as thumbnails inside #bottomPanel.
+ */
+function renderBottomPanel() {
+  if (!bottomPanel) return;
+  bottomPanel.innerHTML = '';
+
+  if (images.length === 0) {
+    const emptyMsg = document.createElement('span');
+    emptyMsg.className = 'bottom-panel-empty';
+    emptyMsg.textContent = 'No images loaded yet.';
+    bottomPanel.appendChild(emptyMsg);
+    return;
+  }
+
+  images.forEach((imgItem) => {
+    const card = document.createElement('div');
+    card.className = 'image-thumb-card';
+    card.title = `${imgItem.name} (ratio: ${imgItem.proportion.toFixed(2)})`;
+
+    const thumb = document.createElement('img');
+    thumb.src = imgItem.data.src;
+    thumb.alt = imgItem.name;
+
+    const label = document.createElement('span');
+    label.textContent = imgItem.name;
+
+    card.appendChild(thumb);
+    card.appendChild(label);
+    bottomPanel.appendChild(card);
+  });
+}
+
+/**
+ * Decodes a File into an HTMLImageElement and computes its width/height proportion.
+ * @param {File} file
+ * @returns {Promise<Image>}
+ */
+function readImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new window.Image();
+
+    img.onload = () => {
+      const proportion = img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 1;
+      resolve({
+        name: file.name,
+        data: img,
+        proportion,
+      });
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error(`Failed to load image: ${file.name}`));
+    };
+
+    img.src = objectUrl;
+  });
+}
+
+/**
+ * Prompts the user to select multiple image files, appends them to `images`,
+ * and refreshes #bottomPanel.
+ */
+async function loadImages() {
+  /** @type {File[]} */
+  let files = [];
+
+  if ('showOpenFilePicker' in window) {
+    try {
+      const handles = await /** @type {any} */ (window).showOpenFilePicker({
+        multiple: true,
+        types: [
+          {
+            description: 'Image Files',
+            accept: {
+              'image/*': ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'],
+            },
+          },
+        ],
+      });
+      files = await Promise.all(handles.map((/** @type {any} */ h) => h.getFile()));
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      throw err;
+    }
+  } else {
+    files = await new Promise((resolve) => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/*';
+      input.multiple = true;
+      input.addEventListener('change', () => {
+        resolve(input.files ? Array.from(input.files) : []);
+      });
+      input.click();
+    });
+  }
+
+  if (files.length === 0) return;
+
+  const loadedItems = await Promise.all(files.map(readImageFile));
+  images.push(...loadedItems);
+  renderBottomPanel();
+}
+
+const loadImagesBtn = document.getElementById('loadImagesBtn');
+loadImagesBtn?.addEventListener('click', () => {
+  loadImages();
+});
+
+/**
  * Links parentBubble and childBubble bidirectionally if not already connected.
  * @param {Bubble} childBubble
  * @param {Bubble} parentBubble
