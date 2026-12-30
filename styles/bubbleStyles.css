@@ -217,3 +217,55 @@ canvas {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.bubble-image-popup {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  width: 190px;
+  max-height: 132px; /* Exactly 3 rows × 44px visible at once */
+  overflow-y: auto;
+  background-color: #ffffff;
+  border: 2px solid #333;
+  border-radius: 6px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+  outline: none;
+  z-index: 1000;
+}
+
+.bubble-image-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 4px 8px;
+  box-sizing: border-box;
+  cursor: pointer;
+  border-bottom: 1px solid #eee;
+}
+
+.bubble-image-option:last-child {
+  border-bottom: none;
+}
+
+.bubble-image-option:hover,
+.bubble-image-option.active {
+  background-color: #3498db;
+  color: #ffffff;
+}
+
+.bubble-image-option img {
+  width: 34px;
+  height: 34px;
+  object-fit: cover;
+  border-radius: 4px;
+  flex-shrink: 0;
+  background-color: #f4f4f9;
+}
+
+.bubble-image-option span {
+  font-size: 12px;
+  font-weight: bold;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

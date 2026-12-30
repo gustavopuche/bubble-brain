@@ -15,10 +15,12 @@
 - [X] remove parent (it is included in delete selected element 'd'
 - [X] Dbclick or F2 to edit name
 - [X] F3 to change bubble color
-- [-] Add images [1/3]
+- [-] Add images [4/5]
   - [X] Load array of small images
-  - [ ] Link images to the bubble
+  - [X] Link images to the bubble
   - [ ] Unlink image
+  - [X] Save image name in the JSON
+  - [X] Load bubbles with its images
 - [ ] Bubbles edit [0/3]
   - [ ] Auto-resizing bubble radius when long text labels are entered
   - [ ] A visible color swatch button in #sidePanel synced with the selected bubble

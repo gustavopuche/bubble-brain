@@ -17,6 +17,7 @@ const mouse = { x: 0, y: 0, isOverCanvas: false };
  * @property {boolean} selected
  * @property {Bubble[]} parents
  * @property {Bubble[]} childs
+ * @property {Image | null} [image]
  */
 
 /** @type {Bubble[]} */
@@ -222,25 +223,52 @@ function drawEdge(ctx, parent, child) {
 
 /**
  * @param {CanvasRenderingContext2D} ctx
- * @param {{ x: number, y: number, radius?: number, text: string, fill?: string }} options
+ * @param {Bubble} bubble
  */
-function drawBubbles(ctx, { x, y, radius = 40, text, fillColor = '#e74c3c' , selected = false}) {
+function drawBubbles(ctx, { x, y, radius = 40, text, fillColor = '#e74c3c' , selected = false, image = null})
+{
   ctx.beginPath();
   ctx.arc(x, y, radius, 0, Math.PI * 2);
   ctx.fillStyle = fillColor;
   ctx.fill();
 
+  // Paint clipped image inside the bubble
+  if (image && image.data)
+  {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x,y,radius - 2,0,Math.PI * 2);
+    ctx.clip();
+
+    const diameter = (radius - 2) * 2;
+    let drawW = diameter;
+    let drawH = diameter;
+    if (image.proportion >= 1)
+    {
+      drawW = diameter * image.proportion;
+    }
+    else
+    {
+      drawH = diameter / image.proportion;
+    }
+    ctx.drawImage(image.data,x - drawW / 2, y - drawH / 2, drawW, drawH);
+    ctx.restore();
+  }
+  else
+  {
+    ctx.fillStyle = '#2c3e50';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx?.fillText(text, x, y, radius * 1.8);
+  }
+  
   // Draw a 3px stroke when selected
-  if (selected) {
+  if (selected)
+  {
     ctx.lineWidth = 3;
     ctx.strokeStyle = '#2c3e50'; // Change to '#f1c40f' or '#ffffff' if your canvas background is dark
     ctx.stroke();
   }
-
-  ctx.fillStyle = '#2c3e50';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx?.fillText(text, x, y, radius * 1.8);
 }
 
 /**
@@ -382,6 +410,125 @@ function promptBubbleColor(targetBubble) {
   }
 }
 
+/**
+ * Opens a floating popup centered on `targetBubble` showing 3 images at a time.
+ * Supports ArrowUp/ArrowDown + Enter or left-click selection, and Escape to close.
+ * @param {Bubble} targetBubble
+ */
+function promptBubbleImage(targetBubble) {
+  if (!canvas || !targetBubble) return;
+
+  if (images.length === 0) {
+    alert('No images loaded yet. Click "Load Images" first.');
+    return;
+  }
+
+  // Cancel any active drag or linking state
+  dragState.isDragging = false;
+  linkingChildBubble = null;
+  canvas.style.cursor = 'default';
+
+  const rect = canvas.getBoundingClientRect();
+  const popup = document.createElement('div');
+  popup.className = 'bubble-image-popup';
+  popup.tabIndex = 0;
+  popup.style.left = `${rect.left + targetBubble.x}px`;
+  popup.style.top = `${rect.top + targetBubble.y}px`;
+
+  // Pre-highlight currently assigned image if any, otherwise index 0
+  let highlightedIndex = Math.max(
+    0,
+    targetBubble.image ? images.indexOf(targetBubble.image) : 0
+  );
+
+  /** @type {HTMLDivElement[]} */
+  const rowElements = [];
+
+  let closed = false;
+  const closePopup = () => {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener('pointerdown', onOutsidePointerDown, true);
+    popup.remove();
+  };
+
+  /**
+   * @param {number} index
+   */
+  const selectImageAt = (index) => {
+    const chosen = images[index];
+    if (chosen) {
+      targetBubble.image = chosen;
+      renderAll();
+    }
+    closePopup();
+  };
+
+  /**
+   * @param {number} newIndex
+   */
+  const updateHighlight = (newIndex) => {
+    highlightedIndex = (newIndex + images.length) % images.length;
+    rowElements.forEach((row, idx) => {
+      row.classList.toggle('active', idx === highlightedIndex);
+    });
+    rowElements[highlightedIndex]?.scrollIntoView({ block: 'nearest' });
+  };
+
+  images.forEach((imgItem, index) => {
+    const row = document.createElement('div');
+    row.className = 'bubble-image-option';
+    if (index === highlightedIndex) row.classList.add('active');
+
+    const thumb = document.createElement('img');
+    thumb.src = imgItem.data.src;
+    thumb.alt = imgItem.name;
+
+    const label = document.createElement('span');
+    label.textContent = imgItem.name;
+
+    row.appendChild(thumb);
+    row.appendChild(label);
+
+    row.addEventListener('pointerenter', () => updateHighlight(index));
+    row.addEventListener('click', (e) => {
+      e.stopPropagation();
+      selectImageAt(index);
+    });
+
+    rowElements.push(row);
+    popup.appendChild(row);
+  });
+
+  popup.addEventListener('keydown', (event) => {
+    event.stopPropagation();
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      updateHighlight(highlightedIndex + 1);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      updateHighlight(highlightedIndex - 1);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      selectImageAt(highlightedIndex);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      closePopup();
+    }
+  });
+
+  /** @param {PointerEvent} event */
+  const onOutsidePointerDown = (event) => {
+    if (event.target instanceof Node && !popup.contains(event.target)) {
+      closePopup();
+    }
+  };
+
+  document.body.appendChild(popup);
+  popup.focus();
+  rowElements[highlightedIndex]?.scrollIntoView({ block: 'nearest' });
+  document.addEventListener('pointerdown', onOutsidePointerDown, true);
+}
 
 /**
  * Creates a new bubble at (x, y), optionally links it to parentBubble,
@@ -600,6 +747,14 @@ window.addEventListener('keydown', (event) => {
       renderAll();
     }
   }
+  else if (key === 'i')
+  {
+    event.preventDefault();
+    if (!event.repeat && selectedBubbles.length > 0)
+    {
+      promptBubbleImage(selectedBubbles[0]);
+    }
+  }
   else if (key === 'escape' && linkingChildBubble)
   {
     event.preventDefault();
@@ -728,16 +883,23 @@ async function loadBubblesFromJson() {
 
     // Pass 1: Create Bubble objects with empty parents/childs arrays
     /** @type {Bubble[]} */
-    const restoredBubbles = parsed.map((item) => ({
-      x: Number(item.x) || 0,
-      y: Number(item.y) || 0,
-      radius: item.radius ?? radius,
-      text: String(item.text ?? ''),
-      fillColor: String(item.fillColor ?? '#3498db'),
-      selected: false,
-      parents: [],
-      childs: [],
-    }));
+    const restoredBubbles = parsed.map((item) => {
+      const matchedImage = item.image?.name
+        ? images.find((img) => img.name === item.image.name) ?? null
+        : null;
+      
+      return {
+        x: Number(item.x) || 0,
+        y: Number(item.y) || 0,
+        radius: item.radius ?? radius,
+        text: String(item.text ?? ''),
+        fillColor: String(item.fillColor ?? '#3498db'),
+        selected: false,
+        parents: [],
+        childs: [],
+        image: matchedImage,
+      };
+    });
 
     // Pass 2: Re-link object references from saved index arrays
     parsed.forEach((item, index) => {
