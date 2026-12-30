@@ -12,6 +12,22 @@ body {
   background-color: #f4f4f9;
 }
 
+#appContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: fit-content;
+  max-width: 100%;
+}
+
+#workspace {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: stretch; /* Makes #sidePanel match canvas height if desired; use flex-start to keep natural height */
+  gap: 20px;
+}
+
 canvas {
   border: 2px solid #333;
   background-color: #ffffff;
@@ -141,8 +157,8 @@ canvas {
   display: flex;
   align-items: center;
   gap: 12px;
-  width: 100%;
-  max-width: 1044px; /* Matches canvas + gap + sidePanel width */
+  width: 0;          /* Prevents flex child from expanding past #workspace when many images load */
+  min-width: 100%;   /* Forces #bottomPanel to span the exact full width of canvas + gap + #sidePanel */
   min-height: 110px;
   padding: 12px 16px;
   background-color: #ffffff;
@@ -150,6 +166,19 @@ canvas {
   box-sizing: border-box;
   overflow-x: auto;
 }
+/* #bottomPanel { */
+/*   display: flex; */
+/*   align-items: center; */
+/*   gap: 12px; */
+/*   width: 100%; */
+/*   max-width: 1044px; /\* Matches canvas + gap + sidePanel width *\/ */
+/*   min-height: 110px; */
+/*   padding: 12px 16px; */
+/*   background-color: #ffffff; */
+/*   border: 2px solid #333; */
+/*   box-sizing: border-box; */
+/*   overflow-x: auto; */
+/* } */
 
 .bottom-panel-empty {
   font-size: 13px;
